@@ -212,7 +212,7 @@ const PublishConfig = Schema.object({
 export const Config = Schema.object({
     cacheTTL: Schema.number().default(0).description('Cache TTL in milliseconds'),
     cacheSize: Schema.number().default(100).description('Cache size'),
-    asDefault: Schema.boolean().default(false).description('As default scoreboard'),
+    asDefault: Schema.boolean().default(false).description('Use XCPCIO by default for viewers without contest edit permission'),
     override: Schema.any().default({}).description('Scoreboard contest override'),
     publish: Schema.array(PublishConfig).role('table').description('Scoreboard publish config'),
 }).description('XCPCIO Scoreboard Config');
@@ -275,6 +275,8 @@ export async function apply(ctx: Context, config: ReturnType<typeof Config>) {
         // eslint-disable-next-line consistent-return
         ctx.on('handler/before/ContestScoreboard#get', (that) => {
             if (that.request.path.endsWith('/scoreboard') && that.tdoc && supportedRules.includes(that.tdoc.rule)) {
+                const editPermission = that.user.own(that.tdoc) ? PERM.PERM_EDIT_CONTEST_SELF : PERM.PERM_EDIT_CONTEST;
+                if (that.user.hasPerm(editPermission)) return;
                 that.response.redirect = `${that.request.originalPath}/xcpcio`;
                 return 'cleanup';
             }

@@ -7,6 +7,8 @@ const { before, beforeEach, test } = require('node:test');
 const nunjucks = require('nunjucks');
 
 const hiddenPermission = Symbol('view hidden scoreboard');
+const editContest = Symbol('edit contest');
+const editOwnContest = Symbol('edit own contest');
 const beginAt = new Date('2026-01-01T00:00:00Z');
 const lockAt = new Date('2026-01-01T00:30:00Z');
 const endAt = new Date('2026-01-01T01:00:00Z');
@@ -85,7 +87,11 @@ const hydro = {
     ],
     NotFoundError: class extends Error {},
     ObjectId: class { constructor(rid) { return rid; } },
-    PERM: { PERM_VIEW_CONTEST_HIDDEN_SCOREBOARD: hiddenPermission },
+    PERM: {
+        PERM_VIEW_CONTEST_HIDDEN_SCOREBOARD: hiddenPermission,
+        PERM_EDIT_CONTEST: editContest,
+        PERM_EDIT_CONTEST_SELF: editOwnContest,
+    },
     Schema: schema,
     STATUS,
     Types: { Boolean: Boolean, String: [] },
@@ -500,7 +506,7 @@ test('IOI medals honor contest quotas, ties, unofficial exclusion, >0 score requ
     );
 });
 
-test('ACM keeps upstream XCPCIO behavior and default scoreboard redirect covers ACM and IOI', async () => {
+test('ACM keeps upstream XCPCIO behavior', async () => {
     assert.deepEqual(view.supportedRules, ['acm', 'ioi']);
     const tdoc = { ...baseContest, rule: 'acm' };
     const html = await display({ tdoc, json: false });
@@ -516,9 +522,29 @@ test('ACM keeps upstream XCPCIO behavior and default scoreboard redirect covers 
     assert.equal(acmRank.contest.isIoi, false);
 
     await assert.rejects(display({ tdoc: { ...baseContest, rule: 'strictioi' } }), hydro.NotFoundError);
-    const handler = { tdoc: baseContest, request: { path: '/scoreboard', originalPath: '/contest/id/scoreboard' }, response: {} };
-    assert.equal(redirect(handler), 'cleanup');
-    assert.equal(handler.response.redirect, '/contest/id/scoreboard/xcpcio');
+});
+
+test('asDefault redirects only viewers who cannot edit the current contest', () => {
+    const invoke = (rule, own, permissions, path = '/scoreboard') => {
+        const handler = {
+            tdoc: { ...baseContest, rule },
+            request: { path, originalPath: `/contest/id${path}` },
+            response: {},
+            user: { own: () => own, hasPerm: (permission) => permissions.includes(permission) },
+        };
+        return [redirect(handler), handler.response.redirect];
+    };
+    for (const rule of ['acm', 'ioi']) {
+        const original = [undefined, undefined];
+        const xcpcio = ['cleanup', '/contest/id/scoreboard/xcpcio'];
+        assert.deepEqual(invoke(rule, false, []), xcpcio);
+        assert.deepEqual(invoke(rule, false, [hiddenPermission, editOwnContest]), xcpcio);
+        assert.deepEqual(invoke(rule, true, []), xcpcio);
+        assert.deepEqual(invoke(rule, false, [editContest]), original);
+        assert.deepEqual(invoke(rule, true, [editOwnContest]), original);
+        assert.deepEqual(invoke(rule, false, [], '/scoreboard/xcpcio'), original);
+    }
+    assert.deepEqual(invoke('strictioi', false, []), [undefined, undefined]);
 });
 
 test('patched XCPCIO CSS and locale assets include partial cell styling and Score header', () => {

@@ -31,6 +31,8 @@ pm2 restart hydrooj
 
 `npm install` 会自动通过 `postinstall`（`install.ts`）复制并构建带 IOI 支持的 `@xcpcio/board-app` 前端静态资源至 `public/assets`。
 
+开启 `asDefault` 后，ACM 和 IOI 比赛的默认榜单会将没有该场比赛编辑权限的用户跳转到 XCPCIO。拥有该场比赛编辑权限的管理员仍从默认入口进入 Hydro 榜单，并可从那里打开 Realboard 或 XCPCIO。权限判定沿用 Hydro 的比赛编辑页。
+
 运行测试：
 
 ```sh
