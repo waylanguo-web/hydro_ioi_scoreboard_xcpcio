@@ -1,35 +1,42 @@
-# Hydro XCPCIO 排行榜
+# Hydro XCPCIO 排行榜（ACM / IOI）
 
-这个 Hydro 插件从同一个 `XCPCIO` 入口显示 ACM、普通 IOI 和 IOI+罚时排行榜。IOI 榜显示名次、每题最高分、总分和单位为分钟的罚时（开启罚时时）。总分从高到低排列，开启罚时时同分再按罚时从少到多排列，分数与罚时都相同的选手并列。打星选手显示 `★`，不占名次。
+基于 [Hydro 官方 `scoreboard-xcpcio`](https://github.com/hydro-dev/Hydro/tree/master/packages/scoreboard-xcpcio) 扩展，使用**原版 XCPCIO（`@xcpcio/board-app`）相同样式与交互界面**同时支持 `ACM`、普通 `IOI` 和 `IOI + 罚时` 赛制排行榜。
 
-IOI+罚时沿用 Hydro 核心的计分。从最高分大于零的题目中取最后一次有效提交的时间，向下取整到分钟，再加上这些题目每次非满分有效提交的 20 分钟。题目得分按比赛配分折算。封榜后，公开榜显示截至封榜时间的成绩和封榜后的提交数，比赛所有者或有隐藏榜单权限的用户可打开实时榜。
+## 功能特性
 
-## 安装
+- **原版 XCPCIO 排行榜样式与完整能力**：保留 XCPCIO 原版表格布局、组织排名（Organization）、进度条拖动回放、正式/打星队伍分组筛选、提交列表（含 IOI 单次提交得分）、统计图表以及 Excel / 图片导出。
+- **总分与罚时列**：
+  - IOI 赛制下将 `Solved` 列展示为 `Score`（按比赛配分加权后的总分）。
+  - 开启「启用 IOI 罚时」（`tdoc.ioiPenalty`）时显示 `Penalty` 列，罚时计算规则与 [hydro-ioi-realboard](https://github.com/waylanguo-web/hydro-ioi-realboard/tree/feature/ioi-penalty-realboard) 核心补丁完全一致（仅统计最高分大于 0 的题目，取最后一次有效提交距开赛的整分钟数，加上这些题目非满分有效提交次数 × 20 分钟）；未开启罚时时自动隐藏 `Penalty` 列。
+- **题目单元格双行展示与配色**：
+  - 上行显示该题最高得分，下行显示「尝试次数/分钟」（未开启罚时则仅显示尝试次数）。
+  - 配色区分：首杀满分（深绿 `#3db03d`）、普通满分（浅绿 `#e1ffb5`）、部分分（浅黄 `#ffeeaa`）、0 分（浅粉 `#ffd0d0`）、封榜待测（浅紫蓝 `#c8d6fa`）。
+  - 封榜期间，若封榜前未满分且封榜后有新提交，采用封榜浅紫蓝背景并同时保留封榜前最高分与待测数（如 `60 + ?2`）；封榜前已满分的题目保持绿色不变。
+- **奖牌（金 / 银 / 铜）与打星规则**：
+  - 读取比赛编辑页配置的 `tdoc.ioiMedals`（`gold`、`silver`、`bronze`）名额（也支持通过 URL 参数 `?gold=&silver=&bronze=` 覆盖）。
+  - 按正式选手名次渲染金（`#fff566`）、银（`#ffadd2`）、铜（`#f0c0a0`）底色，同分同罚时并列同牌，总分需大于 `0` 才可获奖牌，不额外渲染浅蓝色优胜奖（Honorable）。
+  - 打星选手名次显示 `*`，不占正式名次、组织名次与奖牌名额。
+- **统计指标兼容**：表头题号下方满分人数、右侧 `Dirt` / `SE` 列以及底部汇总统计行均以「获得该题满分」视为通过计算。
 
-使用 Node.js 22 或更新版本和提供 `scoreboard.addView` 的 Hydro（此项目基于 Hydro 5.1.0）。如果已启用 `@hydrooj/scoreboard-xcpcio`，先禁用它，因为两个插件注册同一个 `xcpcio` 榜单。
+## 安装与部署
+
+需要 Node.js 22+ 以及提供 `scoreboard.addView` 的 Hydro（配合罚时与比赛奖牌配置请先应用 [hydro-ioi-realboard 核心补丁](https://github.com/waylanguo-web/hydro-ioi-realboard/tree/feature/ioi-penalty-realboard#安装核心补丁)）。若已安装官方 `@hydrooj/scoreboard-xcpcio`，请先移除以避免重复注册 `xcpcio` 视图。
 
 ```sh
 cd /path/to/hydro_ioi_scoreboard_xcpcio
 npm install
 hydrooj addon add /path/to/hydro_ioi_scoreboard_xcpcio
+pm2 restart hydrooj
 ```
 
-按现有方式重启 Hydro，从比赛的「排行榜」打开 **XCPCIO**。插件配置 `asDefault: true` 可将 ACM 和 IOI 的默认排行榜入口设为 XCPCIO。
+`npm install` 会自动通过 `postinstall`（`install.ts`）复制并构建带 IOI 支持的 `@xcpcio/board-app` 前端静态资源至 `public/assets`。
 
-要使用罚时和比赛奖牌配置，请按 [Realboard 的核心补丁说明](https://github.com/waylanguo-web/hydro-ioi-realboard/tree/feature/ioi-penalty-realboard#安装核心补丁) 更新 Hydro。普通 IOI 在未打补丁的 Hydro 上也可以使用。
+运行测试：
 
-在普通 IOI 比赛的编辑页填写金、银、铜牌人数即可显示奖牌，罚时可独立开启。奖牌按正式选手名次依次划定，例如配额 `2 / 3 / 5` 对应第 1–2 名金牌、第 3–5 名银牌、第 6–10 名铜牌。并列选手拿相同的奖牌，所以遇到并列时实际人数可能超过某档配额。打星选手不领取奖牌或占用配额。封榜时公开榜的奖牌随可见排名显示，解封后随完整成绩更新。
+```sh
+npm test
+```
 
-## 数据接口
+## 许可
 
-在比赛的 `/scoreboard/xcpcio` 后加 `?json=true` 可读取 JSON。ACM 返回上游 XCPCIO 的提交数据，IOI 返回 `contest`、`problems` 和已排名的 `standings`。IOI 题目列按比赛顺序排列，`score: null` 表示无可见得分，数字 `0` 表示实际得分为零。`rank: null` 表示打星，`penalty` 仅在开启罚时时返回。`?realtime=true&json=true` 需要实时榜权限。
-
-IOI JSON 的 `contest.medals` 是比赛配置的配额，每行 `medal` 为 `gold`、`silver`、`bronze` 或 `null`。
-
-`publish` 配置用于向兼容 XCPCIO 数据格式的服务发布 ACM 榜单。通过 Hydro 的 XCPCIO 页面或上述 JSON 接口查看 IOI 排行榜。
-
-运行 `npm test` 可验证普通 IOI、IOI+罚时、封榜权限和 ACM 页面。
-
-## 来源与许可
-
-基于 [Hydro `b4638b5` 的 scoreboard-xcpcio 插件](https://github.com/hydro-dev/Hydro/tree/b4638b5f6b8e4361b41ca69bc3ce9ffae6128f29/packages/scoreboard-xcpcio)，采用 [AGPL-3.0-or-later](LICENSE) 许可证。
+基于 [Hydro `scoreboard-xcpcio`](https://github.com/hydro-dev/Hydro/tree/master/packages/scoreboard-xcpcio)，采用 [AGPL-3.0-or-later](LICENSE) 许可证。
