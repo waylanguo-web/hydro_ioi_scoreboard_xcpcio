@@ -1,0 +1,22 @@
+{
+    "name": "hydro-ioi-scoreboard-xcpcio",
+    "license": "AGPL-3.0-or-later",
+    "version": "0.1.0",
+    "main": "index.ts",
+    "repository": "https://github.com/waylanguo-web/hydro_ioi_scoreboard_xcpcio.git",
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "postinstall": "node -r @hydrooj/register install.ts",
+        "test": "node -r @hydrooj/register --test"
+    },
+    "dependencies": {
+        "@hydrooj/register": "^1.0.4",
+        "@xcpcio/board-app": "0.100.3",
+        "lru-cache": "^11.5.4"
+    },
+    "devDependencies": {
+        "nunjucks": "^3.2.4"
+    }
+}

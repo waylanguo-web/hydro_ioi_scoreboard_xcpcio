@@ -1,0 +1,70 @@
+{% set page_name = 'contest_scoreboard_xcpcio_ioi' %}
+{% extends "layout/basic.html" %}
+{% block content %}
+<link rel="stylesheet" href="{{ '/' if process.env.DEV else UiContext.cdn_prefix }}xcpcio-ioi.css">
+{% set penalty = board.contest.scoring == 'ioi-penalty' %}
+{% set chinese = _('__id').startsWith('zh') %}
+{% set viewUrl = url('contest_scoreboard_view', tid=tdoc.docId, view='xcpcio') %}
+<div class="row"><div class="medium-12 columns">
+  <section class="section xcpcio-ioi" aria-labelledby="xcpcio-ioi-title">
+    <header class="xcpcio-ioi__header">
+      <div>
+        <h1 id="xcpcio-ioi-title">{{ tdoc.title }}</h1>
+        <p>{{ ('IOI + 罚时排行榜' if penalty else 'IOI 排行榜') if chinese else ('IOI + Penalty Scoreboard' if penalty else 'IOI Scoreboard') }}</p>
+      </div>
+      <div class="xcpcio-ioi__actions">
+        <a class="button" href="{{ url('contest_scoreboard_view', tid=tdoc.docId, view='default') }}">{{ 'Hydro 排行榜' if chinese else 'Hydro Scoreboard' }}</a>
+        {% if realtime %}
+        <a class="button" href="{{ viewUrl }}?badge={{ 'true' if badge else 'false' }}">{{ '公开榜' if chinese else 'Public standings' }}</a>
+        {% elif locked and canViewRealtime %}
+        <a class="button" href="{{ viewUrl }}?realtime=true&amp;badge={{ 'true' if badge else 'false' }}">{{ '实时榜' if chinese else 'Live standings' }}</a>
+        {% endif %}
+      </div>
+    </header>
+    {% if board.contest.frozen %}
+    <p class="xcpcio-ioi__notice">{{ '排行榜已封榜，+N 表示封榜后的提交数。' if chinese else 'Standings are frozen. +N counts submissions after the freeze.' }}</p>
+    {% elif locked and realtime %}
+    <p class="xcpcio-ioi__notice">{{ _('You are viewing the realtime scoreboard while the scoreboard is currently frozen.') }}</p>
+    {% endif %}
+    <div class="xcpcio-ioi__scroll" role="region" aria-labelledby="xcpcio-ioi-title" tabindex="0">
+      <table class="xcpcio-ioi__table">
+        <thead><tr>
+          <th scope="col">{{ '名次' if chinese else 'Rank' }}</th>
+          <th scope="col">{{ _('User') }}</th>
+          <th scope="col">{{ _('Total Score') }}</th>
+          {% if penalty %}<th scope="col">{{ '罚时（分钟）' if chinese else 'Penalty (Minutes)' }}</th>{% endif %}
+          {% for problem in board.problems %}
+          <th scope="col">{{ problem.label }} <small>{{ problem.max_score }}</small></th>
+          {% endfor %}
+        </tr></thead>
+        <tbody>
+          {% for row in board.standings %}
+          <tr>
+            <td>{% if row.rank == null %}<span aria-label="{{ '不计排名' if chinese else 'Unofficial' }}">★</span>{% else %}{{ row.rank }}{% endif %}</td>
+            <th scope="row">
+              <div class="xcpcio-ioi__entrant">
+                {% if row.badge %}<img src="{{ row.badge.url }}" width="28" height="28" loading="lazy" alt="">{% endif %}
+                <span>{{ row.name }}{% if row.organization %}<small>{{ row.organization }}</small>{% endif %}</span>
+              </div>
+            </th>
+            <td class="xcpcio-ioi__total">{{ row.score }}</td>
+            {% if penalty %}<td>{{ row.penalty }}</td>{% endif %}
+            {% for cell in row.problems %}
+            <td>
+              {% if cell.score == null %}—{% else %}
+              <span class="xcpcio-ioi__score{% if cell.score == board.problems[loop.index0].max_score %} is-full{% elif cell.score > 0 %} is-partial{% endif %}">{{ cell.score }}</span>
+              {% endif %}
+              {% if cell.frozen_submissions %}<sup class="xcpcio-ioi__pending">+{{ cell.frozen_submissions }}</sup>{% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% else %}
+          <tr><td colspan="{{ board.problems.length + (4 if penalty else 3) }}">{{ '暂无参赛选手' if chinese else 'No participants yet' }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div></div>
+{% if refresh %}<script>setTimeout(() => window.location.reload(), 30000);</script>{% endif %}
+{% endblock %}
