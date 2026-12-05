@@ -76,6 +76,17 @@
     object-fit: cover;
 }
 
+.xcpcio-ioi__medal {
+    padding: 0.12rem 0.45rem;
+    border-radius: 0.3rem;
+    font-size: 0.8em;
+    font-weight: 700;
+}
+
+.xcpcio-ioi__medal.is-gold { background: #ffe7a0; color: #644800; }
+.xcpcio-ioi__medal.is-silver { background: #e3e9ef; color: #344458; }
+.xcpcio-ioi__medal.is-bronze { background: #f4d4bf; color: #6c3522; }
+
 .xcpcio-ioi__total {
     font-weight: 700;
 }

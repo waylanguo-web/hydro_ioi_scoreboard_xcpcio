@@ -1,7 +1,9 @@
 import { avatar, ContestModel, getAlphabeticId, UserModel } from 'hydrooj';
 import type { ContestStat, ContestStatusDoc, Context, Tdoc } from 'hydrooj';
 
-type IoiContest = Tdoc & { ioiPenalty?: boolean };
+type Medal = 'gold' | 'silver' | 'bronze';
+type MedalCounts = Record<Medal, number>;
+type IoiContest = Tdoc & { ioiPenalty?: boolean; ioiMedals?: Partial<MedalCounts> };
 type Standing = { score: number; penalty: number; detail: ContestStat['detail'] };
 type PenaltyModel = {
     getIoiPenaltyStanding?: (tdoc: Tdoc, status: ContestStatusDoc, cutoff?: Date) => Standing;
@@ -21,6 +23,13 @@ function standardStanding(tdoc: Tdoc, team: ContestStatusDoc, cutoff?: Date): St
         }
     }
     return { score: score ?? 0, penalty: 0, detail };
+}
+
+function medalForRank(rank: number, { gold, silver, bronze }: MedalCounts): Medal | null {
+    if (rank <= gold) return 'gold';
+    if (rank <= gold + silver) return 'silver';
+    if (rank <= gold + silver + bronze) return 'bronze';
+    return null;
 }
 
 export async function loadIoiBoard(tdoc: IoiContest, realtime: boolean, badge: boolean, db: Context['db']) {
@@ -45,17 +54,21 @@ export async function loadIoiBoard(tdoc: IoiContest, realtime: boolean, badge: b
         UserModel.getList(tdoc.domainId, teams.map((team) => team.uid)),
     ]);
     const problems = tdoc.pids.map((id, index) => ({ id, label: getAlphabeticId(index), max_score: tdoc.score?.[id] || 100 }));
+    const { gold = 0, silver = 0, bronze = 0 } = tdoc.ioiMedals || {};
+    const medals = { gold, silver, bronze };
     return {
         contest: {
             contest_name: tdoc.title,
             scoring: withPenalty ? 'ioi-penalty' : 'ioi',
             frozen: !!cutoff,
+            medals,
         },
         problems,
         standings: ranks.map(([rank, standing]) => {
             const user = users[standing.uid];
             return {
                 rank: standing.unrank ? null : rank,
+                medal: standing.unrank ? null : medalForRank(rank, medals),
                 team_id: String(standing.uid),
                 name: user?.uname || String(standing.uid),
                 organization: user?.school || '',

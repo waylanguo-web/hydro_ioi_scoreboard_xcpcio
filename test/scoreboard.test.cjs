@@ -144,7 +144,10 @@ beforeEach(async () => {
 test('plain IOI keeps weighted best scores, shared ranks and public freeze boundaries', async () => {
     const { body, headers } = await display();
     assert.equal(headers['Cache-Control'], 'private, no-store');
-    assert.deepEqual(body.contest, { contest_name: contest.title, scoring: 'ioi', frozen: true });
+    assert.deepEqual(body.contest, {
+        contest_name: contest.title, scoring: 'ioi', frozen: true, medals: { gold: 0, silver: 0, bronze: 0 },
+    });
+    assert.ok(body.standings.every(({ medal }) => medal === null));
     assert.deepEqual(body.problems.map((problem) => problem.max_score), [200, 100]);
     assert.deepEqual(body.standings.map(({ team_id, rank, score }) => [team_id, rank, score]), [
         ['4', null, 200], ['1', 1, 120], ['2', 1, 120], ['5', 1, 120], ['3', 4, 60],
@@ -162,7 +165,7 @@ test('plain IOI keeps weighted best scores, shared ranks and public freeze bound
 });
 
 test('penalty IOI uses Hydro scoring, scaling, tie-breaker and cutoff', async () => {
-    const tdoc = { ...contest, ioiPenalty: true };
+    const tdoc = { ...contest, ioiPenalty: true, ioiMedals: { gold: 1, silver: 2, bronze: 1 } };
     await assert.rejects(display({ tdoc }), /require the Hydro IOI penalty core patch/);
     const log = [];
     const penalties = { 1: 70, 2: 35, 3: 70, 4: 25, 5: 35 };
@@ -180,6 +183,7 @@ test('penalty IOI uses Hydro scoring, scaling, tie-breaker and cutoff', async ()
     assert.deepEqual(body.standings.map(({ team_id, rank, penalty }) => [team_id, rank, penalty]), [
         ['4', null, 25], ['2', 1, 35], ['5', 1, 35], ['1', 3, 70], ['3', 4, 70],
     ]);
+    assert.deepEqual(body.standings.map(({ medal }) => medal), [null, 'gold', 'gold', 'silver', 'bronze']);
     assert.equal(body.standings[3].problems[0].score, 120);
     await display({ tdoc, realtime: true, allow: true });
     assert.ok(log.slice(teams.length).every((cutoff) => cutoff === undefined));
@@ -191,7 +195,22 @@ test('penalty IOI uses Hydro scoring, scaling, tie-breaker and cutoff', async ()
     assert.match(rendered, /Final &lt;IOI&gt;/);
     assert.match(rendered, /&lt;Team 1&gt;/);
     assert.match(rendered, /<sup[^>]*>\+1<\/sup>/);
+    assert.match(rendered, /xcpcio-ioi__medal is-gold">金牌/);
+    assert.match(rendered, /xcpcio-ioi__medal is-silver">银牌/);
+    assert.match(rendered, /xcpcio-ioi__medal is-bronze">铜牌/);
     assert.doesNotMatch(rendered, /\/avatar\.png/);
+});
+
+test('plain IOI assigns medals from the visible rankings and supports zero quotas', async () => {
+    const tdoc = { ...contest, ioiMedals: { gold: 0, silver: 1, bronze: 3 } };
+    const pub = (await display({ tdoc })).body;
+    assert.deepEqual(pub.standings.map(({ team_id, medal }) => [team_id, medal]), [
+        ['4', null], ['1', 'silver'], ['2', 'silver'], ['5', 'silver'], ['3', 'bronze'],
+    ]);
+    const live = (await display({ tdoc, realtime: true, allow: true })).body;
+    assert.deepEqual(live.standings.map(({ team_id, medal }) => [team_id, medal]), [
+        ['1', 'silver'], ['4', null], ['2', 'bronze'], ['5', 'bronze'], ['3', 'bronze'],
+    ]);
 });
 
 test('ACM keeps the XCPCIO page and JSON schema, with an IOI default redirect when configured', async () => {

@@ -4,6 +4,7 @@
 <link rel="stylesheet" href="{{ '/' if process.env.DEV else UiContext.cdn_prefix }}xcpcio-ioi.css">
 {% set penalty = board.contest.scoring == 'ioi-penalty' %}
 {% set chinese = _('__id').startsWith('zh') %}
+{% set medalNames = { gold: '金牌', silver: '银牌', bronze: '铜牌' } if chinese else { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' } %}
 {% set viewUrl = url('contest_scoreboard_view', tid=tdoc.docId, view='xcpcio') %}
 <div class="row"><div class="medium-12 columns">
   <section class="section xcpcio-ioi" aria-labelledby="xcpcio-ioi-title">
@@ -45,6 +46,7 @@
               <div class="xcpcio-ioi__entrant">
                 {% if row.badge %}<img src="{{ row.badge.url }}" width="28" height="28" loading="lazy" alt="">{% endif %}
                 <span>{{ row.name }}{% if row.organization %}<small>{{ row.organization }}</small>{% endif %}</span>
+                {% if row.medal %}<span class="xcpcio-ioi__medal is-{{ row.medal }}">{{ medalNames[row.medal] }}</span>{% endif %}
               </div>
             </th>
             <td class="xcpcio-ioi__total">{{ row.score }}</td>
